@@ -1,0 +1,93 @@
+'use client'
+
+import { useState } from 'react'
+import { Button, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader } from '@/components/emcn'
+import { createLogger } from '@/lib/logs/console/logger'
+import type { ChunkData } from '@/stores/knowledge/store'
+
+const logger = createLogger('DeleteChunkModal')
+
+interface DeleteChunkModalProps {
+  chunk: ChunkData | null
+  knowledgeBaseId: string
+  documentId: string
+  isOpen: boolean
+  onClose: () => void
+  onChunkDeleted?: () => void
+}
+
+export function DeleteChunkModal({
+  chunk,
+  knowledgeBaseId,
+  documentId,
+  isOpen,
+  onClose,
+  onChunkDeleted,
+}: DeleteChunkModalProps) {
+  const [isDeleting, setIsDeleting] = useState(false)
+
+  const handleDeleteChunk = async () => {
+    if (!chunk || isDeleting) return
+
+    try {
+      setIsDeleting(true)
+
+      const response = await fetch(
+        `/api/knowledge/${knowledgeBaseId}/documents/${documentId}/chunks/${chunk.id}`,
+        {
+          method: 'DELETE',
+        }
+      )
+
+      if (!response.ok) {
+        throw new Error('Failed to delete chunk')
+      }
+
+      const result = await response.json()
+
+      if (result.success) {
+        logger.info('Chunk deleted successfully:', chunk.id)
+        if (onChunkDeleted) {
+          onChunkDeleted()
+        }
+        onClose()
+      } else {
+        throw new Error(result.error || 'Failed to delete chunk')
+      }
+    } catch (err) {
+      logger.error('Error deleting chunk:', err)
+      // You might want to show an error state here
+    } finally {
+      setIsDeleting(false)
+    }
+  }
+
+  if (!chunk) return null
+
+  return (
+    <Modal open={isOpen} onOpenChange={onClose}>
+      <ModalContent size='sm'>
+        <ModalHeader>Delete Chunk</ModalHeader>
+        <ModalBody>
+          <p className='text-[12px] text-[var(--text-tertiary)]'>
+            Are you sure you want to delete this chunk?{' '}
+            <span className='text-[var(--text-error)]'>This action cannot be undone.</span>
+          </p>
+        </ModalBody>
+        <ModalFooter>
+          <Button variant='active' disabled={isDeleting} onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            variant='primary'
+            onClick={handleDeleteChunk}
+            disabled={isDeleting}
+            className='!bg-[var(--text-error)] !text-white hover:!bg-[var(--text-error)]/90'
+          >
+            {isDeleting ? <>Deleting...</> : <>Delete</>}
+          </Button>
+        </ModalFooter>
+      </ModalContent>
+    </Modal>
+  )
+}
